@@ -1,0 +1,57 @@
+name: Test yt-dlp YouTube download
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/test-yt-dlp.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install or upgrade yt-dlp
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --upgrade yt-dlp
+          yt-dlp --version
+          ffmpeg -version | head -n 1
+
+      - name: Inspect a public YouTube test video
+        run: |
+          yt-dlp --no-warnings --no-playlist --dump-single-json "https://www.youtube.com/watch?v=BaW_jenozKc" > video-info.json
+          python - <<'PY'
+          import json
+          with open("video-info.json", encoding="utf-8") as f:
+              info = json.load(f)
+          print("Title:", info.get("title"))
+          print("Duration (seconds):", info.get("duration"))
+          print("Extractor:", info.get("extractor"))
+          PY
+
+      - name: Download the test video
+        run: |
+          mkdir -p test-output
+          yt-dlp --no-warnings --no-playlist --format "best[ext=mp4]/best" --max-filesize 50M --output "test-output/%(id)s.%(ext)s" "https://www.youtube.com/watch?v=BaW_jenozKc"
+          python - <<'PY'
+          from pathlib import Path
+          files = [p for p in Path("test-output").iterdir() if p.is_file() and p.stat().st_size > 0]
+          if not files:
+              raise SystemExit("FAIL: no non-empty downloaded file was produced")
+          for file in files:
+              print(f"PASS: {file.name} ({file.stat().st_size} bytes)")
+          PY
