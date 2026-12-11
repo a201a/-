@@ -24,16 +24,21 @@ jobs:
         with:
           python-version: "3.x"
 
+      - name: Set up Deno JavaScript runtime
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
       - name: Install or upgrade yt-dlp
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --upgrade yt-dlp
+          python -m pip install --upgrade "yt-dlp[default]"
           yt-dlp --version
           ffmpeg -version | head -n 1
 
       - name: Inspect a public YouTube test video
         run: |
-          yt-dlp --no-warnings --no-playlist --dump-single-json "https://www.youtube.com/watch?v=BaW_jenozKc" > video-info.json
+          yt-dlp --no-warnings --no-playlist --dump-single-json "https://youtu.be/k4sl-pJjRmA?si=8go7-Sqhjzyc8joQ" > video-info.json
           python - <<'PY'
           import json
           with open("video-info.json", encoding="utf-8") as f:
@@ -46,7 +51,7 @@ jobs:
       - name: Download the test video
         run: |
           mkdir -p test-output
-          yt-dlp --no-warnings --no-playlist --format "best[ext=mp4]/best" --max-filesize 50M --output "test-output/%(id)s.%(ext)s" "https://www.youtube.com/watch?v=BaW_jenozKc"
+          yt-dlp --no-warnings --no-playlist --format "best[ext=mp4]/best" --max-filesize 50M --output "test-output/%(id)s.%(ext)s" "https://youtu.be/k4sl-pJjRmA?si=8go7-Sqhjzyc8joQ"
           python - <<'PY'
           from pathlib import Path
           files = [p for p in Path("test-output").iterdir() if p.is_file() and p.stat().st_size > 0]
