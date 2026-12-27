@@ -6,23 +6,42 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: public-records-osint
+  cancel-in-progress: false
+
 jobs:
   collect-public-records:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
       - name: Install PDF text extraction utility
         run: |
           sudo apt-get update
           sudo apt-get install -y poppler-utils
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Validate collector syntax
+        run: python -m py_compile scripts/collect_public_osint.py
+
       - name: Retrieve and index public records
         run: python scripts/collect_public_osint.py
+
+      - name: Validate generated report
+        run: |
+          test -s research-output/REPORT.md
+          test -s research-output/source_manifest.json
+          echo "Report and source manifest generated."
+
       - name: Upload research bundle
         uses: actions/upload-artifact@v4
         with:
